@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QuickPlayer</string>
+    <string name="no_file">请通过文件管理器打开一个 mp3 或 mp4 文件</string>
+    <string name="permission_needed">需要存储权限才能播放该文件</string>
+    <string name="play_error">无法播放该文件</string>
+</resources>
