@@ -8,6 +8,14 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
 
+    <!-- Needed to keep playback running in a foreground service after the
+         Activity stops (e.g. when the screen locks), and to show lock-screen
+         playback controls. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/a2048x2048"
@@ -62,5 +70,16 @@
                 <data android:pathPattern=".*\\..*\\..*\\..*\\.mp4" />
             </intent-filter>
         </activity>
+
+        <!-- Hosts the ExoPlayer + MediaSession so playback survives the Activity
+             stopping (screen lock, app switch) by running as a foreground service. -->
+        <service
+            android:name=".PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

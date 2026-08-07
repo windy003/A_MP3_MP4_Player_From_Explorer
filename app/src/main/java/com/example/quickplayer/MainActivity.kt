@@ -1,6 +1,7 @@
 package com.example.quickplayer
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -13,20 +14,41 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import com.example.quickplayer.databinding.ActivityMainBinding
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private var player: ExoPlayer? = null
+
+    // The controller talks to the ExoPlayer that lives in PlaybackService, so
+    // playback keeps running (and stays controllable from the lock screen)
+    // even after this Activity stops, e.g. when the screen locks.
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var mediaController: MediaController? = null
+
     private var pendingUri: Uri? = null
+    private var loadedUri: Uri? = null
+
+    private val playerListener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            Toast.makeText(
+                this@MainActivity,
+                "${getString(R.string.play_error)}: ${error.errorCodeName}",
+                Toast.LENGTH_LONG
+            ).show()
+            showStatus(getString(R.string.play_error))
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         if (results.values.all { it }) {
-            pendingUri?.let { preparePlayback(it) }
+            pendingUri?.let { playUri(it) }
         } else {
             showStatus(getString(R.string.permission_needed))
         }
@@ -42,20 +64,20 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        releasePlayer()
+        loadedUri = null
         handleIntent(intent)
     }
 
     override fun onStart() {
         super.onStart()
-        if (player == null) {
-            pendingUri?.let { preparePlayback(it) }
-        }
+        initializeController()
     }
 
     override fun onStop() {
         super.onStop()
-        releasePlayer()
+        // Only detaches this Activity's controller; PlaybackService and its
+        // ExoPlayer keep running in the background so playback continues.
+        releaseController()
     }
 
     private fun handleIntent(intent: Intent) {
@@ -66,7 +88,7 @@ class MainActivity : AppCompatActivity() {
         }
         pendingUri = uri
         if (hasRequiredPermission(uri)) {
-            preparePlayback(uri)
+            playUri(uri)
         } else {
             requestPermissionFor(uri)
         }
@@ -75,56 +97,65 @@ class MainActivity : AppCompatActivity() {
     private fun hasRequiredPermission(uri: Uri): Boolean {
         // content:// URIs from a file manager already carry a read grant.
         if (uri.scheme == "content") return true
-
-        val needed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_VIDEO)
-        } else {
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
-        return needed.all {
+        return requiredPermissions().all {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
     }
 
     private fun requestPermissionFor(uri: Uri) {
-        val needed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        permissionLauncher.launch(requiredPermissions())
+    }
+
+    private fun requiredPermissions(): Array<String> {
+        val storage = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_VIDEO)
         } else {
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
-        permissionLauncher.launch(needed)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Needed so the playback notification (and its lock-screen controls)
+            // is actually visible to the user.
+            storage + Manifest.permission.POST_NOTIFICATIONS
+        } else {
+            storage
+        }
     }
 
-    private fun preparePlayback(uri: Uri) {
+    private fun initializeController() {
+        if (controllerFuture != null) return
+        val sessionToken = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        val future = MediaController.Builder(this, sessionToken).buildAsync()
+        controllerFuture = future
+        future.addListener({
+            val controller = future.get()
+            mediaController = controller
+            binding.playerView.player = controller
+            controller.addListener(playerListener)
+            pendingUri?.let { playUri(it) }
+        }, MoreExecutors.directExecutor())
+    }
+
+    private fun releaseController() {
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+        mediaController?.removeListener(playerListener)
+        mediaController = null
+        binding.playerView.player = null
+    }
+
+    private fun playUri(uri: Uri) {
+        val controller = mediaController ?: return
+        if (loadedUri == uri && controller.mediaItemCount > 0) return
         binding.statusText.visibility = android.view.View.GONE
-        val exoPlayer = ExoPlayer.Builder(this).build()
-        player = exoPlayer
-        binding.playerView.player = exoPlayer
-
-        exoPlayer.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                Toast.makeText(
-                    this@MainActivity,
-                    "${getString(R.string.play_error)}: ${error.errorCodeName}",
-                    Toast.LENGTH_LONG
-                ).show()
-                showStatus(getString(R.string.play_error))
-            }
-        })
-
-        exoPlayer.setMediaItem(MediaItem.fromUri(uri))
-        exoPlayer.playWhenReady = true
-        exoPlayer.prepare()
+        loadedUri = uri
+        pendingUri = null
+        controller.setMediaItem(MediaItem.fromUri(uri))
+        controller.playWhenReady = true
+        controller.prepare()
     }
 
     private fun showStatus(message: String) {
         binding.statusText.text = message
         binding.statusText.visibility = android.view.View.VISIBLE
-    }
-
-    private fun releasePlayer() {
-        player?.release()
-        player = null
-        binding.playerView.player = null
     }
 }

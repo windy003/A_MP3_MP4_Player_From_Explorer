@@ -12,7 +12,7 @@ android {
         minSdk = 24
         targetSdk = 34
         versionCode = 1
-        versionName = "2026/8/6-1"
+        versionName = "2026/8/7-1"
     }
 
     buildTypes {
@@ -45,4 +45,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.4.0")
     implementation("androidx.media3:media3-ui:1.4.0")
     implementation("androidx.media3:media3-common:1.4.0")
+    // MediaSessionService + MediaController so playback keeps running (and is
+    // controllable from the lock screen) after the Activity stops, e.g. on screen lock.
+    implementation("androidx.media3:media3-session:1.4.0")
 }
