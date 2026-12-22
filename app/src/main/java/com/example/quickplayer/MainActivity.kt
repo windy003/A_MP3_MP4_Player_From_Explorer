@@ -7,10 +7,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -21,6 +23,10 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val SEEK_STEP_MS = 5_000L
+    }
 
     private lateinit var binding: ActivityMainBinding
 
@@ -78,6 +84,65 @@ class MainActivity : AppCompatActivity() {
         // Only detaches this Activity's controller; PlaybackService and its
         // ExoPlayer keep running in the background so playback continues.
         releaseController()
+    }
+
+    // Bluetooth remote controls: left/right seeks backward/forward 5 seconds,
+    // OK/play-pause toggles playback. Handled before the views so it works
+    // regardless of which control (e.g. the settings button) has focus.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    seekBy(-SEEK_STEP_MS)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    seekBy(SEEK_STEP_MS)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_PLAY,
+            KeyEvent.KEYCODE_MEDIA_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK,
+            KeyEvent.KEYCODE_SPACE,
+            KeyEvent.KEYCODE_BUTTON_A,
+            KeyEvent.KEYCODE_BUTTON_SELECT,
+            KeyEvent.KEYCODE_BUTTON_START,
+            60, 13, 28, 158, 352 -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    togglePlayPause()
+                }
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun togglePlayPause() {
+        val controller = mediaController ?: return
+        if (controller.playWhenReady) {
+            controller.pause()
+        } else {
+            if (controller.playbackState == Player.STATE_ENDED || controller.playbackState == Player.STATE_IDLE) {
+                controller.seekTo(0)
+            }
+            controller.play()
+        }
+    }
+
+    private fun seekBy(deltaMs: Long) {
+        val controller = mediaController ?: return
+        var target = controller.currentPosition + deltaMs
+        if (target < 0) target = 0
+        val duration = controller.duration
+        if (duration != C.TIME_UNSET && duration > 0 && target > duration) target = duration
+        controller.seekTo(target)
     }
 
     private fun handleIntent(intent: Intent) {
