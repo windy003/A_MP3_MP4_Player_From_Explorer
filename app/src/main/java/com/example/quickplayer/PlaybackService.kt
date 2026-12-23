@@ -3,6 +3,7 @@ package com.example.quickplayer
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -22,6 +23,9 @@ class PlaybackService : MediaSessionService() {
             // No network streaming here, only local/content files, so a plain CPU
             // wake lock is enough to keep decoding while the screen is off.
             setWakeMode(C.WAKE_MODE_LOCAL)
+            // Default to looping the current media item. The user can still
+            // change this from the repeat button in the player controls.
+            repeatMode = Player.REPEAT_MODE_ONE
         }
 
         val sessionActivityIntent = Intent(this, MainActivity::class.java).apply {
