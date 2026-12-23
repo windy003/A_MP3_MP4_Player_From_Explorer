@@ -14,6 +14,25 @@
         app:animation_enabled="false"
         app:show_shuffle_button="false" />
 
+    <!-- Always-visible red progress bar at the top of the screen, shown while
+         a media item is loaded (independent of the video controls overlay). -->
+    <FrameLayout
+        android:id="@+id/topProgressTrack"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_gravity="top"
+        android:background="#40000000"
+        android:visibility="gone">
+
+        <View
+            android:id="@+id/topProgressFill"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#FFFF0000"
+            android:transformPivotX="0dp" />
+
+    </FrameLayout>
+
     <TextView
         android:id="@+id/statusText"
         android:layout_width="wrap_content"

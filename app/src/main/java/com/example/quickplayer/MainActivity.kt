@@ -7,7 +7,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
+import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -26,9 +29,18 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val SEEK_STEP_MS = 5_000L
+        private const val PROGRESS_UPDATE_INTERVAL_MS = 200L
     }
 
     private lateinit var binding: ActivityMainBinding
+
+    private val progressHandler = Handler(Looper.getMainLooper())
+    private val progressRunnable = object : Runnable {
+        override fun run() {
+            updateTopProgress()
+            progressHandler.postDelayed(this, PROGRESS_UPDATE_INTERVAL_MS)
+        }
+    }
 
     // The controller talks to the ExoPlayer that lives in PlaybackService, so
     // playback keeps running (and stays controllable from the lock screen)
@@ -64,6 +76,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Only a finger tap/click on the screen should reveal the controls;
+        // remote play/pause and seek keys must not pop them up.
+        binding.playerView.controllerAutoShow = false
         handleIntent(intent)
     }
 
@@ -77,10 +92,12 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         initializeController()
+        progressHandler.post(progressRunnable)
     }
 
     override fun onStop() {
         super.onStop()
+        progressHandler.removeCallbacks(progressRunnable)
         // Only detaches this Activity's controller; PlaybackService and its
         // ExoPlayer keep running in the background so playback continues.
         releaseController()
@@ -211,7 +228,7 @@ class MainActivity : AppCompatActivity() {
     private fun playUri(uri: Uri) {
         val controller = mediaController ?: return
         if (loadedUri == uri && controller.mediaItemCount > 0) return
-        binding.statusText.visibility = android.view.View.GONE
+        binding.statusText.visibility = View.GONE
         loadedUri = uri
         pendingUri = null
         controller.setMediaItem(MediaItem.fromUri(uri))
@@ -219,8 +236,24 @@ class MainActivity : AppCompatActivity() {
         controller.prepare()
     }
 
+    private fun updateTopProgress() {
+        val controller = mediaController
+        if (controller == null || controller.mediaItemCount == 0) {
+            binding.topProgressTrack.visibility = View.GONE
+            return
+        }
+        binding.topProgressTrack.visibility = View.VISIBLE
+        val duration = controller.duration
+        if (duration == C.TIME_UNSET || duration <= 0) {
+            binding.topProgressFill.scaleX = 0f
+            return
+        }
+        val position = controller.currentPosition.coerceIn(0L, duration)
+        binding.topProgressFill.scaleX = position.toFloat() / duration
+    }
+
     private fun showStatus(message: String) {
         binding.statusText.text = message
-        binding.statusText.visibility = android.view.View.VISIBLE
+        binding.statusText.visibility = View.VISIBLE
     }
 }
