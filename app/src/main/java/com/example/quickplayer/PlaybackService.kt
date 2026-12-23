@@ -19,14 +19,20 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this).build().apply {
-            // No network streaming here, only local/content files, so a plain CPU
-            // wake lock is enough to keep decoding while the screen is off.
-            setWakeMode(C.WAKE_MODE_LOCAL)
-            // Default to looping the current media item. The user can still
-            // change this from the repeat button in the player controls.
-            repeatMode = Player.REPEAT_MODE_ONE
-        }
+        val player = ExoPlayer.Builder(this)
+            // Remote seek (DPAD left/right or MEDIA_REWIND/FAST_FORWARD media keys)
+            // jumps 5 seconds per press.
+            .setSeekBackIncrementMs(5_000L)
+            .setSeekForwardIncrementMs(5_000L)
+            .build()
+            .apply {
+                // No network streaming here, only local/content files, so a plain
+                // CPU wake lock is enough to keep decoding while the screen is off.
+                setWakeMode(C.WAKE_MODE_LOCAL)
+                // Default to looping the current media item. The user can still
+                // change this from the repeat button in the player controls.
+                repeatMode = Player.REPEAT_MODE_ONE
+            }
 
         val sessionActivityIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
