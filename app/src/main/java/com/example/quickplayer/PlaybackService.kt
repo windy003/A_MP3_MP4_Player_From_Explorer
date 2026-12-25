@@ -2,8 +2,12 @@ package com.example.quickplayer
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.view.KeyEvent
+import androidx.annotation.OptIn
+import androidx.core.content.IntentCompat
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -46,7 +50,62 @@ class PlaybackService : MediaSessionService() {
 
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(sessionActivityPendingIntent)
+            .setCallback(MediaButtonCallback())
             .build()
+    }
+
+    /**
+     * Handles Bluetooth/headset media buttons directly.
+     *
+     * Media3's default handling delays KEYCODE_MEDIA_PLAY_PAUSE by the double-tap
+     * timeout (and turns a second press in that window into "next track"). When the
+     * player is paused the device can also suspend, freezing that delayed toggle so
+     * a single press to resume appears to do nothing. Toggling immediately here
+     * makes pause and resume both respond to one press.
+     */
+    private class MediaButtonCallback : MediaSession.Callback {
+        @OptIn(UnstableApi::class)
+        override fun onMediaButtonEvent(
+            session: MediaSession,
+            controllerInfo: MediaSession.ControllerInfo,
+            intent: Intent
+        ): Boolean {
+            val event = IntentCompat.getParcelableExtra(
+                intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java
+            ) ?: return super.onMediaButtonEvent(session, controllerInfo, intent)
+            // Ignore key-up and long-press repeats so one press is one action.
+            if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) {
+                return true
+            }
+            val player = session.player
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                KeyEvent.KEYCODE_HEADSETHOOK -> {
+                    togglePlayPause(player)
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                    if (!player.playWhenReady) togglePlayPause(player)
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                    if (player.playWhenReady) togglePlayPause(player)
+                    return true
+                }
+            }
+            return super.onMediaButtonEvent(session, controllerInfo, intent)
+        }
+
+        private fun togglePlayPause(player: Player) {
+            if (player.playWhenReady) {
+                player.pause()
+            } else {
+                if (player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE) {
+                    player.seekTo(0)
+                }
+                player.play()
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
