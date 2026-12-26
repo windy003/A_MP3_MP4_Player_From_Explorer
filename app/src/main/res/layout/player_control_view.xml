@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Custom PlayerControlView layout: based on media3's default
-     exo_player_control_view, with the progress bar and time display moved
-     from the bottom to the top of the screen. -->
+<!-- Custom PlayerControlView layout: only the top time display + progress bar
+     (revealed by tapping the screen) and a center play/pause button.
+     PlayerView requires a controller layout with these media3 ids, so this
+     file cannot be removed entirely; it is just stripped down. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
   <!-- 0dp dimensions are used to prevent this view from influencing the size of
@@ -50,77 +51,6 @@
 
   </FrameLayout>
 
-  <FrameLayout android:id="@id/exo_bottom_bar"
-      android:layout_width="match_parent"
-      android:layout_height="@dimen/exo_styled_bottom_bar_height"
-      android:layout_marginTop="@dimen/exo_styled_bottom_bar_margin_top"
-      android:layout_gravity="bottom"
-      android:background="@color/exo_bottom_bar_background"
-      android:layoutDirection="ltr">
-
-    <LinearLayout android:id="@id/exo_basic_controls"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical|end"
-        android:layoutDirection="ltr">
-
-      <ImageButton android:id="@id/exo_vr"
-          style="@style/ExoStyledControls.Button.Bottom.VR"/>
-
-      <ImageButton android:id="@id/exo_shuffle"
-          style="@style/ExoStyledControls.Button.Bottom.Shuffle"/>
-
-      <ImageButton android:id="@id/exo_repeat_toggle"
-          style="@style/ExoStyledControls.Button.Bottom.RepeatToggle"/>
-
-      <ImageButton android:id="@id/exo_subtitle"
-          style="@style/ExoStyledControls.Button.Bottom.CC"/>
-
-      <ImageButton android:id="@id/exo_settings"
-          style="@style/ExoStyledControls.Button.Bottom.Settings"/>
-
-      <ImageButton android:id="@id/exo_fullscreen"
-          style="@style/ExoStyledControls.Button.Bottom.FullScreen"/>
-
-      <ImageButton android:id="@id/exo_overflow_show"
-          style="@style/ExoStyledControls.Button.Bottom.OverflowShow"/>
-
-    </LinearLayout>
-
-    <HorizontalScrollView android:id="@id/exo_extra_controls_scroll_view"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical|end"
-        android:visibility="invisible">
-
-      <LinearLayout android:id="@id/exo_extra_controls"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:layoutDirection="ltr">
-
-        <ImageButton android:id="@id/exo_overflow_hide"
-            style="@style/ExoStyledControls.Button.Bottom.OverflowHide"/>
-
-      </LinearLayout>
-
-    </HorizontalScrollView>
-
-  </FrameLayout>
-
-  <LinearLayout android:id="@id/exo_minimal_controls"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:layout_gravity="bottom|end"
-      android:layout_marginBottom="@dimen/exo_styled_minimal_controls_margin_bottom"
-      android:orientation="horizontal"
-      android:gravity="center_vertical"
-      android:layoutDirection="ltr">
-
-    <ImageButton android:id="@id/exo_minimal_fullscreen"
-        style="@style/ExoStyledControls.Button.Bottom.FullScreen"/>
-
-  </LinearLayout>
-
   <LinearLayout
       android:id="@id/exo_center_controls"
       android:layout_width="wrap_content"
@@ -132,18 +62,8 @@
       android:clipToPadding="false"
       android:layoutDirection="ltr">
 
-    <ImageButton android:id="@id/exo_prev"
-        style="@style/ExoStyledControls.Button.Center.Previous"/>
-
-    <include layout="@layout/exo_player_control_rewind_button" />
-
     <ImageButton android:id="@id/exo_play_pause"
         style="@style/ExoStyledControls.Button.Center.PlayPause"/>
-
-    <include layout="@layout/exo_player_control_ffwd_button" />
-
-    <ImageButton android:id="@id/exo_next"
-        style="@style/ExoStyledControls.Button.Center.Next"/>
 
   </LinearLayout>
 
