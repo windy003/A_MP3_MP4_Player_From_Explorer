@@ -19,10 +19,21 @@ import androidx.media3.session.MediaSessionService
  */
 class PlaybackService : MediaSessionService() {
 
+    companion object {
+        // Same-process reference so the Activity and accessibility service can
+        // toggle playback synchronously, with no controller/media-key round trip.
+        private var instance: PlaybackService? = null
+
+        fun togglePlayback() {
+            instance?.togglePlayPause()
+        }
+    }
+
     private var mediaSession: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         val player = ExoPlayer.Builder(this)
             // Remote seek (DPAD left/right or MEDIA_REWIND/FAST_FORWARD media keys)
             // jumps 5 seconds per press.
@@ -55,6 +66,25 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
+     * Toggles play/pause on the service's own ExoPlayer. All toggle requests go
+     * through here: Bluetooth/headset media buttons (below), screen taps, and
+     * remote keys from the Activity/accessibility service, so they share one
+     * source of truth.
+     */
+    private fun togglePlayPause() {
+        val player = mediaSession?.player ?: return
+        if (player.mediaItemCount == 0) return
+        if (player.playWhenReady) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE) {
+                player.seekTo(0)
+            }
+            player.play()
+        }
+    }
+
+    /**
      * Handles Bluetooth/headset media buttons directly.
      *
      * Media3's default handling delays KEYCODE_MEDIA_PLAY_PAUSE by the double-tap
@@ -63,7 +93,7 @@ class PlaybackService : MediaSessionService() {
      * a single press to resume appears to do nothing. Toggling immediately here
      * makes pause and resume both respond to one press.
      */
-    private class MediaButtonCallback : MediaSession.Callback {
+    private inner class MediaButtonCallback : MediaSession.Callback {
         @OptIn(UnstableApi::class)
         override fun onMediaButtonEvent(
             session: MediaSession,
@@ -81,30 +111,19 @@ class PlaybackService : MediaSessionService() {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
                 KeyEvent.KEYCODE_HEADSETHOOK -> {
-                    togglePlayPause(player)
+                    togglePlayPause()
                     return true
                 }
                 KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                    if (!player.playWhenReady) togglePlayPause(player)
+                    if (!player.playWhenReady) togglePlayPause()
                     return true
                 }
                 KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                    if (player.playWhenReady) togglePlayPause(player)
+                    if (player.playWhenReady) togglePlayPause()
                     return true
                 }
             }
             return super.onMediaButtonEvent(session, controllerInfo, intent)
-        }
-
-        private fun togglePlayPause(player: Player) {
-            if (player.playWhenReady) {
-                player.pause()
-            } else {
-                if (player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE) {
-                    player.seekTo(0)
-                }
-                player.play()
-            }
         }
     }
 
@@ -120,6 +139,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        instance = null
         mediaSession?.run {
             player.release()
             release()

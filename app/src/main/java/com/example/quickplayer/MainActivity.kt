@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,9 +77,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        // Only a finger tap/click on the screen should reveal the controls;
-        // remote play/pause and seek keys must not pop them up.
-        binding.playerView.controllerAutoShow = false
+        // Douyin-style: no control overlay, a tap on the video toggles
+        // play/pause. The always-visible top progress bar shows position.
+        binding.playerView.useController = false
+        setupTapToToggle()
         handleIntent(intent)
     }
 
@@ -106,6 +108,17 @@ class MainActivity : AppCompatActivity() {
     // Bluetooth remote controls: left/right seeks backward/forward 5 seconds,
     // OK/play-pause toggles playback. Handled before the views so it works
     // regardless of which control (e.g. the settings button) has focus.
+    private fun setupTapToToggle() {
+        // Toggle on finger-down so the response is immediate instead of waiting
+        // for the tap gesture to be recognized on finger-up.
+        binding.playerView.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_DOWN) {
+                togglePlayPause()
+            }
+            true
+        }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> {
@@ -142,15 +155,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun togglePlayPause() {
-        val controller = mediaController ?: return
-        if (controller.playWhenReady) {
-            controller.pause()
-        } else {
-            if (controller.playbackState == Player.STATE_ENDED || controller.playbackState == Player.STATE_IDLE) {
-                controller.seekTo(0)
-            }
-            controller.play()
-        }
+        // Same-process direct call: PlaybackService owns the player and decides
+        // from its authoritative state, so there's no controller round trip and
+        // no stale playWhenReady.
+        PlaybackService.togglePlayback()
     }
 
     private fun seekBy(deltaMs: Long) {

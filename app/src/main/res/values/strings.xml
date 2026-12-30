@@ -4,4 +4,6 @@
     <string name="no_file">请通过文件管理器打开一个 mp3 或 mp4 文件</string>
     <string name="permission_needed">需要存储权限才能播放该文件</string>
     <string name="play_error">无法播放该文件</string>
+    <string name="accessibility_label">QuickPlayer 遥控器辅助</string>
+    <string name="accessibility_description">在播放器界面把蓝牙遥控器的确定键/播放暂停键转换为点击屏幕中心，用于播放/暂停。</string>
 </resources>
